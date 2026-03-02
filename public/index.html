@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SKYE — Weather App by Roja</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --surface: rgba(255,255,255,0.04);
+    --border: rgba(255,255,255,0.08);
+    --text: #e8eaf0;
+    --muted: rgba(232,234,240,0.45);
+    --accent: #5ce6d5;
+    --accent2: #ff6b6b;
+    --yellow: #ffd166;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Syne', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+  .bg-orb {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(80px);
+    pointer-events: none;
+    z-index: 0;
+    transition: all 2s ease;
+  }
+  .orb1 { width: 500px; height: 500px; top: -150px; left: -100px; background: rgba(92,230,213,0.07); }
+  .orb2 { width: 400px; height: 400px; bottom: -100px; right: -100px; background: rgba(255,107,107,0.07); }
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem 4rem;
+    min-height: 100vh;
+  }
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2.5rem;
+    opacity: 0;
+    animation: fadeUp 0.6s ease forwards;
+  }
+  .logo { font-size: 1.1rem; font-weight: 800; letter-spacing: 0.3em; color: var(--accent); }
+  .logo span { color: var(--text); }
+  .date-label { font-family: 'Space Mono', monospace; font-size: 0.7rem; color: var(--muted); letter-spacing: 0.1em; }
+  .search-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    position: relative;
+    margin-bottom: 2rem;
+    opacity: 0;
+    animation: fadeUp 0.6s ease 0.1s forwards;
+    /* visual rounded box containing input + buttons */
+    padding: 0.5rem 0.6rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+  }
+  .search-icon {
+    color: var(--muted);
+    font-size: 1rem;
+    pointer-events: none;
+    margin-left: 0.4rem;
+  }
+  .search-input {
+    flex: 1 1 auto;
+    background: transparent;
+    border: none;
+    padding: 0.6rem 0.6rem;
+    font-family: 'Syne', sans-serif;
+    font-size: 1rem;
+    color: var(--text);
+    outline: none;
+    transition: all 0.12s ease;
+    caret-color: var(--accent);
+  }
+  .search-input::placeholder { color: var(--muted); }
+  .search-input:focus {
+    outline: none;
+  }
+  .search-btn {
+    position: relative;
+    background: var(--accent); color: var(--bg);
+    border: none; border-radius: 10px;
+    padding: 0.5rem 0.9rem; height: 36px; min-width: 56px;
+    font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.8rem;
+    cursor: pointer; transition: all 0.12s ease; letter-spacing: 0.05em;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .geo-btn {
+    position: relative;
+    font-size: 1rem; padding: 0.4rem 0.7rem; background: rgba(92,230,213,0.16); color: var(--accent);
+    border: none; border-radius: 9px; height: 36px; min-width: 44px; display:inline-flex; align-items:center; justify-content:center;
+  }
+  .geo-btn:hover { background: rgba(92,230,213,0.26); }
+  .geo-dropdown {
+    position: absolute; top: 100%; left: 0; right: 0;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    margin-top: 0.5rem; display: none; z-index: 9999; max-height: 250px; overflow-y: auto;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.3); backdrop-filter: blur(10px);
+  }
+  .geo-dropdown.show { display: block; }
+  .geo-option {
+    padding: 0.75rem 1rem; cursor: pointer; border-bottom: 1px solid var(--border);
+    font-family: 'Syne', sans-serif; font-size: 0.9rem; color: var(--text);
+    transition: background 0.2s ease;
+  }
+  .geo-option:hover { background: rgba(92,230,213,0.1); }
+  .geo-option:last-child { border-bottom: none; }
+  .search-btn:hover { background: #7ff0e2; transform: scale(1.03); }
+  
+  .loading { display: none; text-align: center; padding: 3rem 0; color: var(--muted); }
+  .loading.show { display: block; }
+  .spinner {
+    width: 36px; height: 36px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin: 0 auto 1rem;
+  }
+  .error-msg {
+    display: none;
+    background: rgba(255,107,107,0.1);
+    border: 1px solid rgba(255,107,107,0.3);
+    border-radius: 12px; padding: 1rem 1.2rem;
+    color: var(--accent2); font-size: 0.88rem;
+    text-align: center; margin-bottom: 1.5rem;
+  }
+  .error-msg.show { display: block; animation: fadeUp 0.3s ease; }
+  .main-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 24px; padding: 2rem;
+    backdrop-filter: blur(20px);
+    margin-bottom: 1rem; display: none;
+    position: relative; overflow: hidden;
+  }
+  .main-card.show { display: block; animation: fadeUp 0.5s ease; }
+  .main-card::before {
+    content: ''; position: absolute;
+    top: 0; left: 0; right: 0; height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity: 0.5;
+  }
+  .location-row { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.5rem; }
+  .city-name { font-size: 1.6rem; font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; }
+  .country-tag { font-family: 'Space Mono', monospace; font-size: 0.7rem; color: var(--muted); letter-spacing: 0.15em; margin-top: 0.3rem; }
+  .local-time { font-family: 'Space Mono', monospace; font-size: 0.75rem; color: var(--muted); text-align: right; }
+  .temp-row { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.5rem; }
+  .weather-emoji { font-size: 4rem; line-height: 1; filter: drop-shadow(0 0 20px rgba(255,209,102,0.4)); }
+  .temp-main { font-size: 5rem; font-weight: 800; line-height: 1; letter-spacing: -0.04em; }
+  .temp-unit { font-size: 2rem; color: var(--muted); font-weight: 400; }
+  .weather-desc { font-size: 1rem; color: var(--muted); text-transform: capitalize; margin-bottom: 1.5rem; }
+  .feels-row { font-family: 'Space Mono', monospace; font-size: 0.72rem; color: var(--muted); letter-spacing: 0.05em; margin-bottom: 1.5rem; }
+  .feels-row span { color: var(--accent); }
+  .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; }
+  .stat-item {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border);
+    border-radius: 14px; padding: 0.9rem 1rem;
+    transition: all 0.2s ease;
+  }
+  .stat-item:hover { background: rgba(92,230,213,0.05); border-color: rgba(92,230,213,0.2); transform: translateY(-2px); }
+  .stat-label { font-family: 'Space Mono', monospace; font-size: 0.62rem; color: var(--muted); letter-spacing: 0.12em; margin-bottom: 0.4rem; }
+  .stat-value { font-size: 1.15rem; font-weight: 700; }
+  .stat-icon { margin-right: 0.3rem; }
+  .minmax-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 18px; padding: 1.2rem 1.5rem;
+    backdrop-filter: blur(20px); margin-bottom: 1rem; display: none;
+  }
+  .minmax-card.show { display: block; animation: fadeUp 0.5s ease 0.1s; }
+  .minmax-label { font-family: 'Space Mono', monospace; font-size: 0.65rem; color: var(--muted); letter-spacing: 0.12em; margin-bottom: 0.8rem; }
+  .minmax-row { display: flex; align-items: center; gap: 1rem; }
+  .temp-min { font-size: 1rem; font-weight: 600; color: #7eb8ff; }
+  .temp-max { font-size: 1rem; font-weight: 600; color: var(--accent2); }
+  .temp-bar-wrap { flex: 1; height: 6px; background: rgba(255,255,255,0.08); border-radius: 99px; overflow: hidden; }
+  .temp-bar { height: 100%; background: linear-gradient(90deg, #7eb8ff, var(--accent2)); border-radius: 99px; transition: width 1s ease; width: 0%; }
+  .sun-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 18px; padding: 1.2rem 1.5rem;
+    backdrop-filter: blur(20px); display: none;
+  }
+  .sun-card.show { display: block; animation: fadeUp 0.5s ease 0.15s; }
+  .sun-row { display: flex; justify-content: space-between; align-items: center; }
+  .sun-item { text-align: center; }
+  .sun-label { font-family: 'Space Mono', monospace; font-size: 0.62rem; color: var(--muted); letter-spacing: 0.1em; margin-bottom: 0.3rem; }
+  .sun-time { font-size: 1rem; font-weight: 700; }
+  .sun-rise { color: var(--yellow); }
+  .sun-set { color: #c084fc; }
+  .sun-arc { flex: 1; margin: 0 1rem; height: 40px; }
+  .sun-arc svg { width: 100%; height: 100%; }
+  .empty-state {
+    text-align: center; padding: 3rem 0 2rem;
+    opacity: 0; animation: fadeUp 0.6s ease 0.3s forwards;
+  }
+  .empty-emoji { font-size: 3.5rem; margin-bottom: 1rem; display: block; }
+  .empty-title { font-size: 1.1rem; font-weight: 700; margin-bottom: 0.5rem; }
+  .empty-sub { font-size: 0.85rem; color: var(--muted); line-height: 1.6; }
+  .footer-note {
+    text-align: center;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.62rem;
+    color: var(--muted);
+    margin-top: 2.5rem;
+    opacity: 0;
+    animation: fadeUp 0.6s ease 0.5s forwards;
+  }
+  .footer-note a { color: var(--accent); text-decoration: none; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="bg-orb orb1"></div>
+<div class="bg-orb orb2"></div>
+
+<div class="container">
+  <div class="header">
+    <div class="logo" onclick="location.reload()" style="cursor: pointer;" title="Refresh">SKY<span>E</span></div>
+    <div class="date-label" id="dateLabel"></div>
+  </div>
+
+  <div class="search-wrap">
+    <span class="search-icon">🔍</span>
+    <input class="search-input" type="text" id="searchInput" placeholder="Search city..." autocomplete="off" oninput="onSearchInput()"/>
+    <button class="search-btn geo-btn" onclick="getUserLocation()" title="Use your location">📍</button>
+    <button class="search-btn" onclick="searchWeather()">GO</button>
+    <div class="geo-dropdown" id="geoDropdown"></div>
+  </div>
+
+  <div class="error-msg" id="errorMsg"></div>
+  <div class="loading" id="loading">
+    <div class="spinner"></div>
+    <div style="font-size:0.8rem;letter-spacing:0.1em">FETCHING DATA...</div>
+  </div>
+
+  <div class="main-card" id="mainCard">
+    <div class="location-row">
+      <div>
+        <div class="city-name" id="cityName"></div>
+        <div class="country-tag" id="countryTag"></div>
+      </div>
+      <div class="local-time" id="localTime"></div>
+    </div>
+    <div class="temp-row">
+      <div class="weather-emoji" id="weatherEmoji"></div>
+      <div style="display:flex;align-items:flex-start;gap:0.1rem">
+        <div class="temp-main" id="tempMain"></div>
+        <div class="temp-unit">°C</div>
+      </div>
+    </div>
+    <div class="weather-desc" id="weatherDesc"></div>
+    <div class="feels-row">FEELS LIKE <span id="feelsLike"></span>°C &nbsp;·&nbsp; HUMIDITY <span id="humidity"></span>%</div>
+    <div class="stats-grid">
+      <div class="stat-item">
+        <div class="stat-label">WIND SPEED</div>
+        <div class="stat-value"><span class="stat-icon">💨</span><span id="windSpeed"></span> m/s</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-label">VISIBILITY</div>
+        <div class="stat-value"><span class="stat-icon">👁️</span><span id="visibility"></span> km</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-label">PRESSURE</div>
+        <div class="stat-value"><span class="stat-icon">🌀</span><span id="pressure"></span> hPa</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-label">CLOUD COVER</div>
+        <div class="stat-value"><span class="stat-icon">☁️</span><span id="clouds"></span>%</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="minmax-card" id="minmaxCard">
+    <div class="minmax-label">TODAY'S RANGE</div>
+    <div class="minmax-row">
+      <div class="temp-min" id="tempMin"></div>
+      <div class="temp-bar-wrap"><div class="temp-bar" id="tempBar"></div></div>
+      <div class="temp-max" id="tempMax"></div>
+    </div>
+  </div>
+
+  <div class="sun-card" id="sunCard">
+    <div class="sun-row">
+      <div class="sun-item">
+        <div class="sun-label">SUNRISE</div>
+        <div class="sun-time sun-rise" id="sunrise"></div>
+      </div>
+      <div class="sun-arc">
+        <svg viewBox="0 0 100 50" preserveAspectRatio="none">
+          <path d="M 5,45 Q 50,-5 95,45" fill="none" stroke="rgba(255,209,102,0.25)" stroke-width="1.5" stroke-dasharray="4,3"/>
+          <circle cx="50" cy="18" r="4" fill="var(--yellow)" opacity="0.8"/>
+        </svg>
+      </div>
+      <div class="sun-item" style="text-align:right">
+        <div class="sun-label">SUNSET</div>
+        <div class="sun-time sun-set" id="sunset"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="empty-state" id="emptyState">
+    <span class="empty-emoji">🌤️</span>
+    <div class="empty-title">What's the weather like?</div>
+    <div class="empty-sub">Search for a city above to get<br>real-time weather data.</div>
+  </div>
+
+  <div class="footer-note">
+    BUILT BY <a href="/Portfolio/portfolio.html" style="color: var(--accent); text-decoration: none;">ROJA FIRMANDA</a> · POWERED BY <a href="https://openweathermap.org" target="_blank">OPENWEATHERMAP</a>
+  </div>
+</div>
+
+<script>
+  document.getElementById('dateLabel').textContent =
+    new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}).toUpperCase();
+
+  const searchInput = document.getElementById('searchInput');
+  const geoDropdown = document.getElementById('geoDropdown');
+
+  // Show dropdown when clicking on search input (if there's search text)
+  searchInput.addEventListener('click', e => {
+    e.stopPropagation();
+    const q = searchInput.value.trim();
+    if (q && q.length >= 2) {
+      showDropdown();
+    }
+  });
+
+  // Close dropdown when clicking anywhere outside
+  document.addEventListener('click', (e) => {
+    if (!document.querySelector('.search-wrap').contains(e.target)) {
+      hideDropdown();
+    }
+  });
+
+  // Close dropdown when Enter is pressed
+  searchInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      hideDropdown();
+    }
+  });
+
+  // position + attach helpers to avoid stacking/overflow issues
+  function positionDropdown() {
+    const rect = searchInput.getBoundingClientRect();
+    geoDropdown.style.position = 'fixed';
+    geoDropdown.style.top = rect.bottom + 'px';
+    geoDropdown.style.left = rect.left + 'px' ;
+    geoDropdown.style.width = rect.width + 'px';
+    geoDropdown.style.zIndex = 2147483647; // very high
+  }
+
+  function showDropdown() {
+    if (geoDropdown.parentElement !== document.body) {
+      document.body.appendChild(geoDropdown);
+    }
+    positionDropdown();
+    geoDropdown.classList.add('show');
+  }
+
+  function hideDropdown() {
+    geoDropdown.classList.remove('show');
+    // return dropdown to its original container and clear fixes
+    const wrap = document.querySelector('.search-wrap');
+    if (geoDropdown.parentElement !== wrap) {
+      wrap.appendChild(geoDropdown);
+      geoDropdown.style.position = '';
+      geoDropdown.style.top = '';
+      geoDropdown.style.left = '';
+      geoDropdown.style.width = '';
+      geoDropdown.style.zIndex = '';
+    }
+  }
+
+  // reposition on resize; hide on scroll for stability
+  window.addEventListener('resize', () => { if (geoDropdown.classList.contains('show')) positionDropdown(); });
+  window.addEventListener('scroll', () => { if (geoDropdown.classList.contains('show')) hideDropdown(); }, true);
+
+  searchInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') searchWeather();
+  });
+
+  function getEmoji(id) {
+    if (id>=200&&id<300) return '⛈️';
+    if (id>=300&&id<400) return '🌦️';
+    if (id>=500&&id<600) return '🌧️';
+    if (id>=600&&id<700) return '❄️';
+    if (id>=700&&id<800) return '🌫️';
+    if (id===800) return '☀️';
+    if (id===801) return '🌤️';
+    if (id===802) return '⛅';
+    if (id>=803) return '☁️';
+    return '🌡️';
+  }
+
+  function fmtTime(unix, offset) {
+    return new Date((unix + offset) * 1000).toUTCString().slice(17, 22);
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('errorMsg');
+    el.textContent = msg; el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), 4000);
+  }
+
+  async function searchWeather() {
+    const city = document.getElementById('searchInput').value.trim();
+    if (!city) return;
+
+    document.getElementById('loading').classList.add('show');
+    ['mainCard','minmaxCard','sunCard'].forEach(id => document.getElementById(id).classList.remove('show'));
+    document.getElementById('emptyState').style.display = 'none';
+    document.getElementById('errorMsg').classList.remove('show');
+
+    try {
+      const res = await fetch(`/api/weather?city=${encodeURIComponent(city)}`);
+      const d = await res.json();
+
+      if (!res.ok) throw new Error(d.error || 'Gagal mengambil data.');
+      render(d);
+    } catch(e) {
+      showError('❌ ' + e.message);
+      document.getElementById('emptyState').style.display = 'block';
+    } finally {
+      document.getElementById('loading').classList.remove('show');
+    }
+  }
+
+  function render(d) {
+    document.getElementById('cityName').textContent = d.city;
+    document.getElementById('countryTag').textContent = `${d.country} · ${d.coord.lat.toFixed(2)}, ${d.coord.lon.toFixed(2)}`;
+    document.getElementById('localTime').innerHTML = fmtTime(Math.floor(Date.now()/1000), d.timezone)
+      + '<br><span style="font-size:0.6rem;opacity:0.5">LOCAL TIME</span>';
+    document.getElementById('weatherEmoji').textContent = getEmoji(d.weather_id);
+    document.getElementById('tempMain').textContent = d.temp;
+    document.getElementById('weatherDesc').textContent = d.description;
+    document.getElementById('feelsLike').textContent = d.feels_like;
+    document.getElementById('humidity').textContent = d.humidity;
+    document.getElementById('windSpeed').textContent = d.wind_speed.toFixed(1);
+    document.getElementById('visibility').textContent = (d.visibility / 1000).toFixed(1);
+    document.getElementById('pressure').textContent = d.pressure;
+    document.getElementById('clouds').textContent = d.clouds;
+    document.getElementById('tempMin').textContent = d.temp_min + '°';
+    document.getElementById('tempMax').textContent = d.temp_max + '°';
+    const pct = d.temp_min === d.temp_max ? 50
+      : Math.round(((d.temp - d.temp_min) / (d.temp_max - d.temp_min)) * 100);
+    setTimeout(() => { document.getElementById('tempBar').style.width = Math.max(10, Math.min(100, pct)) + '%'; }, 300);
+    document.getElementById('sunrise').textContent = fmtTime(d.sunrise, d.timezone);
+    document.getElementById('sunset').textContent = fmtTime(d.sunset, d.timezone);
+
+    ['mainCard','minmaxCard','sunCard'].forEach(id => document.getElementById(id).classList.add('show'));
+    document.getElementById('emptyState').style.display = 'none';
+
+    const o1 = document.querySelector('.orb1'), o2 = document.querySelector('.orb2');
+    const id = d.weather_id;
+    if (id===800) { o1.style.background='rgba(255,209,102,0.1)'; o2.style.background='rgba(255,180,50,0.06)'; }
+    else if (id>=500&&id<700) { o1.style.background='rgba(100,160,255,0.1)'; o2.style.background='rgba(80,120,255,0.06)'; }
+    else if (id>=200&&id<300) { o1.style.background='rgba(180,80,255,0.1)'; o2.style.background='rgba(255,60,60,0.08)'; }
+    else { o1.style.background='rgba(92,230,213,0.07)'; o2.style.background='rgba(255,107,107,0.07)'; }
+  }
+
+  let searchTimeout;
+
+  async function onSearchInput() {
+    clearTimeout(searchTimeout);
+    const q = document.getElementById('searchInput').value.trim();
+    const dropdown = document.getElementById('geoDropdown');
+
+    if (!q || q.length < 2) {
+      dropdown.classList.remove('show');
+      return;
+    }
+
+    searchTimeout = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/geo?q=${encodeURIComponent(q)}`);
+        let locations = await res.json();
+
+        if (!Array.isArray(locations) || locations.length === 0) {
+          const tokens = q.split(/\s+/).filter(Boolean);
+          const cityName = tokens[0].toLowerCase();
+          
+          if (tokens.length > 1) {
+            const countryHints = { 'central': 'ID', 'tokyo': 'JP', 'jakarta': 'ID', 'bandung': 'ID' };
+            const hint = countryHints[cityName] || 'ID';
+            
+            const fallbackQ1 = `${tokens[0]}, ${tokens.slice(1).join(' ')}, ${hint}`;
+            try {
+              const r2 = await fetch(`/api/geo?q=${encodeURIComponent(fallbackQ1)}`);
+              const l2 = await r2.json();
+              if (Array.isArray(l2) && l2.length > 0) {
+                locations = l2.sort((a, b) => {
+                  const aMatch = a.name.toLowerCase() === cityName ? 0 : 1;
+                  const bMatch = b.name.toLowerCase() === cityName ? 0 : 1;
+                  return aMatch - bMatch;
+                });
+              }
+            } catch(e2) {}
+
+            if ((!Array.isArray(locations) || locations.length === 0)) {
+              const fallbackQ2 = `${tokens[0]}, ${tokens.slice(1).join(' ')}`;
+              try {
+                const r2b = await fetch(`/api/geo?q=${encodeURIComponent(fallbackQ2)}`);
+                const l2b = await r2b.json();
+                if (Array.isArray(l2b) && l2b.length > 0) {
+                  locations = l2b.sort((a, b) => {
+                    const aMatch = a.name.toLowerCase() === cityName ? 0 : 1;
+                    const bMatch = b.name.toLowerCase() === cityName ? 0 : 1;
+                    return aMatch - bMatch;
+                  });
+                }
+              } catch(e2b) {}
+            }
+          }
+
+          if ((!Array.isArray(locations) || locations.length === 0) && tokens.length > 0) {
+            try {
+              const r3 = await fetch(`/api/geo?q=${encodeURIComponent(tokens[0])}`);
+              const l3 = await r3.json();
+              if (Array.isArray(l3) && l3.length > 0) {
+                locations = l3.sort((a, b) => {
+                  const aMatch = a.name.toLowerCase() === cityName ? 0 : 1;
+                  const bMatch = b.name.toLowerCase() === cityName ? 0 : 1;
+                  return aMatch - bMatch;
+                });
+              }
+            } catch(e3) {
+              // ignore
+            }
+          }
+        }
+
+        if (!Array.isArray(locations) || locations.length === 0) {
+          dropdown.innerHTML = '<div class="geo-option" style="color:var(--muted)">Tidak ada lokasi ditemukan</div>';
+          if (document.activeElement === searchInput) showDropdown();
+          else if (dropdown.classList.contains('show')) positionDropdown();
+          return;
+        }
+
+        const seen = new Set();
+        const uniqueLocations = locations.filter(loc => {
+          const label = loc.state ? `${loc.name}, ${loc.state}, ${loc.country}` : `${loc.name}, ${loc.country}`;
+          if (seen.has(label)) return false;
+          seen.add(label);
+          return true;
+        });
+
+        dropdown.innerHTML = uniqueLocations.map((loc, idx) => {
+          const label = loc.state ? `${loc.name}, ${loc.state}, ${loc.country}` : `${loc.name}, ${loc.country}`;
+          return `<div class="geo-option" onclick="selectLocation('${label}', ${loc.lat}, ${loc.lon})">${label}</div>`;
+        }).join('');
+        if (document.activeElement === searchInput) showDropdown();
+        else if (dropdown.classList.contains('show')) positionDropdown();
+      } catch(e) {
+        dropdown.innerHTML = '<div class="geo-option" style="color:var(--accent2)">Gagal mencari lokasi</div>';
+        if (document.activeElement === searchInput) showDropdown();
+        else if (dropdown.classList.contains('show')) positionDropdown();
+      }
+    }, 300);
+  }
+
+  // user clicks on a location in the dropdown
+  function selectLocation(label, lat, lon) {
+    document.getElementById('searchInput').value = label;
+    hideDropdown();
+    // Use the clicked label as the city name to avoid coordinate mismatches
+    searchWeatherByCityName(label, lat, lon);
+  }
+
+  // Helper: search by city name (from dropdown) with fallback to coordinates
+  async function searchWeatherByCityName(label, lat, lon) {
+    document.getElementById('loading').classList.add('show');
+    ['mainCard','minmaxCard','sunCard'].forEach(id => document.getElementById(id).classList.remove('show'));
+    document.getElementById('emptyState').style.display = 'none';
+    document.getElementById('errorMsg').classList.remove('show');
+
+    try {
+      // Try searching by the exact city name from dropdown first
+      const res = await fetch(`/api/weather?city=${encodeURIComponent(label)}`);
+      const d = await res.json();
+      if (res.ok) {
+        render(d);
+        document.getElementById('loading').classList.remove('show');
+        return;
+      }
+    } catch(e) {
+      // ignore and fall through to coordinates
+    }
+
+    // Fallback to coordinates if city name search fails
+    try {
+      const res = await fetch(`/api/weather?lat=${lat}&lon=${lon}`);
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || 'Gagal mengambil data.');
+      render(d);
+      document.getElementById('loading').classList.remove('show');
+    } catch(e) {
+      showError('❌ ' + e.message);
+      document.getElementById('emptyState').style.display = 'block';
+      document.getElementById('loading').classList.remove('show');
+    }
+  }
+
+  // fetch weather by coordinates (from geolocation or dropdown selection)
+  async function searchWeatherByCoords(lat, lon) {
+    document.getElementById('loading').classList.add('show');
+    ['mainCard','minmaxCard','sunCard'].forEach(id => document.getElementById(id).classList.remove('show'));
+    document.getElementById('emptyState').style.display = 'none';
+    document.getElementById('errorMsg').classList.remove('show');
+
+    try {
+      const res = await fetch(`/api/weather?lat=${lat}&lon=${lon}`);
+      const d = await res.json();
+
+      if (!res.ok) throw new Error(d.error || 'Gagal mengambil data.');
+      render(d);
+    } catch(e) {
+      showError('❌ ' + e.message);
+      document.getElementById('emptyState').style.display = 'block';
+    } finally {
+      document.getElementById('loading').classList.remove('show');
+    }
+  }
+
+  // use browser geolocation API to get user's position
+  function getUserLocation() {
+    if (!navigator.geolocation) {
+      showError('❌ Geolocation tidak didukung browser Anda');
+      return;
+    }
+
+    document.getElementById('loading').classList.add('show');
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        const { latitude, longitude } = pos.coords;
+        document.getElementById('loading').classList.remove('show');
+        searchWeatherByCoords(latitude, longitude);
+      },
+      err => {
+        document.getElementById('loading').classList.remove('show');
+        showError('❌ Gagal mendapatkan lokasi. Periksa izin lokasi.');
+      }
+    );
+  }
+</script>
+</body>
+</html>
